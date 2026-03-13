@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Cloud Generator</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- WordCloud2.js -->
+    <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.min.js"></script>
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#f97316',
+                        neutral: '#1f2937',
+                        'light-bg': '#f3f4f6',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.5s ease-in-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass-effect {
+                @apply bg-white bg-opacity-20 backdrop-blur-lg;
+            }
+            .card-shadow {
+                @apply shadow-lg hover:shadow-xl transition-shadow duration-300;
+            }
+            .btn-primary {
+                @apply bg-primary text-white font-medium py-2 px-4 rounded-lg hover:bg-blue-600 transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50;
+            }
+            .btn-secondary {
+                @apply bg-secondary text-white font-medium py-2 px-4 rounded-lg hover:bg-orange-600 transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-opacity-50;
+            }
+            .input-field {
+                @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-300;
+            }
+            .card {
+                @apply bg-white rounded-xl p-6 card-shadow;
+            }
+        }
+    </style>
+</head>
+<body class="bg-light-bg min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="text-center mb-8 animate-fade-in">
+            <h1 class="text-4xl font-bold text-neutral mb-2">Word Cloud Generator</h1>
+            <p class="text-gray-600">Create interactive word clouds for your classroom or presentation</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-5xl mx-auto">
+            <!-- Step Indicator -->
+            <div class="flex justify-between mb-8 relative">
+                <div class="absolute top-1/2 left-0 right-0 h-1 bg-gray-200 -translate-y-1/2 z-0"></div>
+                <div class="step-item relative z-10 flex flex-col items-center" data-step="1">
+                    <div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center mb-2">1</div>
+                    <span class="text-sm font-medium">Set Question</span>
+                </div>
+                <div class="step-item relative z-10 flex flex-col items-center" data-step="2">
+                    <div class="w-10 h-10 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center mb-2">2</div>
+                    <span class="text-sm font-medium">Student Responses</span>
+                </div>
+                <div class="step-item relative z-10 flex flex-col items-center" data-step="3">
+                    <div class="w-10 h-10 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center mb-2">3</div>
+                    <span class="text-sm font-medium">View Word Cloud</span>
+                </div>
+            </div>
+
+            <!-- Step 1: Set Question -->
+            <section id="step-1" class="step-content animate-slide-up">
+                <div class="card">
+                    <h2 class="text-2xl font-bold text-neutral mb-4">Set Your Question</h2>
+                    <div class="mb-6">
+                        <label for="question-input" class="block text-gray-700 font-medium mb-2">Enter your question:</label>
+                        <input type="text" id="question-input" class="input-field" placeholder="List three things that can bring you sustained happiness" value="List three things that can bring you sustained happiness">
+                    </div>
+                    <button id="generate-question-btn" class="btn-primary w-full">Generate Question</button>
+                </div>
+            </section>
+
+            <!-- Step 2: Student Responses (Hidden by default) -->
+            <section id="step-2" class="step-content hidden animate-slide-up">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Teacher View -->
+                    <div class="card">
+                        <h2 class="text-2xl font-bold text-neutral mb-4">Teacher View</h2>
+                        <div id="current-question" class="mb-6 p-4 bg-blue-50 rounded-lg">
+                            <p class="text-lg font-medium text-primary"></p>
+                        </div>
+                        <div class="mb-6">
+                            <p class="text-gray-700 mb-2">Students, please scan the QR code to answer:</p>
+                            <div class="flex justify-center">
+                                <img src="https://p26-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/73d77b29bc8547eda8ae6c4b4b4b143f~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=202603130902026F6505CAD6A533187CE8&rrcfp=f06b921b&x-expires=1775955775&x-signature=xYbKz%2F8aEpOolfOTWNnE9fiphf4%3D" alt="QR Code" class="w-48 h-48">
+                            </div>
+                            <p class="text-center text-sm text-gray-500 mt-2">or use the answer form below</p>
+                        </div>
+                        <div class="flex justify-between">
+                            <button id="back-to-step-1" class="btn-secondary">Back</button>
+                            <button id="view-word-cloud-btn" class="btn-primary">View Word Cloud</button>
+                        </div>
+                    </div>
+
+                    <!-- Student Answer Form -->
+                    <div class="card">
+                        <h2 class="text-2xl font-bold text-neutral mb-4">Student Answer Form</h2>
+                        <div id="student-question" class="mb-6 p-4 bg-blue-50 rounded-lg">
+                            <p class="text-lg font-medium text-primary"></p>
+                        </div>
+                        <div class="space-y-4 mb-6">
+                            <div>
+                                <label for="answer-1" class="block text-gray-700 font-medium mb-2">Answer 1:</label>
+                                <input type="text" id="answer-1" class="input-field" placeholder="Enter your first answer">
+                            </div>
+                            <div>
+                                <label for="answer-2" class="block text-gray-700 font-medium mb-2">Answer 2:</label>
+                                <input type="text" id="answer-2" class="input-field" placeholder="Enter your second answer">
+                            </div>
+                            <div>
+                                <label for="answer-3" class="block text-gray-700 font-medium mb-2">Answer 3:</label>
+                                <input type="text" id="answer-3" class="input-field" placeholder="Enter your third answer">
+                            </div>
+                        </div>
+                        <button id="submit-answers-btn" class="btn-primary w-full">Submit Answers</button>
+                        <div id="submit-success" class="hidden mt-4 p-3 bg-green-100 text-green-700 rounded-lg text-center">
+                            <i class="fa fa-check-circle mr-2"></i> Answers submitted successfully!
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 3: View Word Cloud (Hidden by default) -->
+            <section id="step-3" class="step-content hidden animate-slide-up">
+                <div class="card">
+                    <h2 class="text-2xl font-bold text-neutral mb-4">Word Cloud Results</h2>
+                    <div id="word-cloud-question" class="mb-6 p-4 bg-blue-50 rounded-lg">
+                        <p class="text-lg font-medium text-primary"></p>
+                    </div>
+                    
+                    <!-- Word Cloud Display -->
+                    <div class="mb-8">
+                        <div class="flex justify-center mb-4">
+                            <div id="wordcloud-container" class="relative w-full max-w-2xl h-96 bg-white rounded-lg shadow-inner overflow-hidden">
+                                <!-- Placeholder image -->
+                                <img src="https://p26-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/01554e3cff314b13aec3fd597b88fe37~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=202603130902026F6505CAD6A533187CE8&rrcfp=f06b921b&x-expires=1775955789&x-signature=HZEwS416re1G5Ex9quqCpSWVYao%3D" alt="Word Cloud Preview" class="absolute inset-0 w-full h-full object-contain" id="wordcloud-placeholder">
+                                <!-- Canvas for WordCloud2.js -->
+                                <canvas id="wordcloud-canvas" class="w-full h-full hidden"></canvas>
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-gray-600 mb-2">Total Responses: <span id="response-count">0</span></p>
+                            <button id="regenerate-cloud-btn" class="btn-primary">Regenerate Word Cloud</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Word Frequency Table -->
+                    <div class="mb-6">
+                        <h3 class="text-xl font-semibold text-neutral mb-3">Word Frequency</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white rounded-lg overflow-hidden">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Word</th>
+                                        <th class="px-4 py-3 text-right text-sm font-medium text-gray-600">Frequency</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="word-frequency-table" class="divide-y divide-gray-200">
+                                    <!-- Will be populated by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between">
+                        <button id="back-to-step-2" class="btn-secondary">Back to Responses</button>
+                        <button id="new-question-btn" class="btn-primary">Create New Question</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="mt-12 text-center text-gray-500 text-sm">
+            <p>© 2026 Word Cloud Generator | Created for educational purposes</p>
+        </footer>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // Global variables
+        let currentQuestion = '';
+        let responses = [];
+        let wordFrequency = {};
+        let currentStep = 1;
+
+        // DOM Elements
+        const stepContents = document.querySelectorAll('.step-content');
+        const stepItems = document.querySelectorAll('.step-item');
+        const questionInput = document.getElementById('question-input');
+        const generateQuestionBtn = document.getElementById('generate-question-btn');
+        const currentQuestionEl = document.getElementById('current-question').querySelector('p');
+        const studentQuestionEl = document.getElementById('student-question').querySelector('p');
+        const wordCloudQuestionEl = document.getElementById('word-cloud-question').querySelector('p');
+        const answerInputs = [
+            document.getElementById('answer-1'),
+            document.getElementById('answer-2'),
+            document.getElementById('answer-3')
+        ];
+        const submitAnswersBtn = document.getElementById('submit-answers-btn');
+        const submitSuccessEl = document.getElementById('submit-success');
+        const viewWordCloudBtn = document.getElementById('view-word-cloud-btn');
+        const backToStep1Btn = document.getElementById('back-to-step-1');
+        const backToStep2Btn = document.getElementById('back-to-step-2');
+        const newQuestionBtn = document.getElementById('new-question-btn');
+        const responseCountEl = document.getElementById('response-count');
+        const wordFrequencyTable = document.getElementById('word-frequency-table');
+        const wordcloudCanvas = document.getElementById('wordcloud-canvas');
+        const wordcloudPlaceholder = document.getElementById('wordcloud-placeholder');
+        const regenerateCloudBtn = document.getElementById('regenerate-cloud-btn');
+
+        // Initialize the application
+        function init() {
+            // Load sample data for demo purposes
+            loadSampleData();
+            
+            // Event Listeners
+            generateQuestionBtn.addEventListener('click', generateQuestion);
+            submitAnswersBtn.addEventListener('click', submitAnswers);
+            viewWordCloudBtn.addEventListener('click', () => goToStep(3));
+            backToStep1Btn.addEventListener('click', () => goToStep(1));
+            backToStep2Btn.addEventListener('click', () => goToStep(2));
+            newQuestionBtn.addEventListener('click', resetApplication);
+            regenerateCloudBtn.addEventListener('click', generateWordCloud);
+        }
+
+        // Load sample data for demonstration
+        function loadSampleData() {
+            // Sample responses
+            const sampleResponses = [
+                { answers: ['family', 'friends', 'health'] },
+                { answers: ['reading', 'travel', 'music'] },
+                { answers: ['family', 'health', 'exercise'] },
+                { answers: ['friends', 'music', 'nature'] },
+                { answers: ['family', 'friends', 'reading'] },
+                { answers: ['health', 'meditation', 'nature'] },
+                { answers: ['family', 'pets', 'music'] },
+                { answers: ['friends', 'sports', 'food'] },
+                { answers: ['family', 'health', 'sleep'] },
+                { answers: ['friends', 'movies', 'games'] }
+            ];
+            
+            // Set default question
+            currentQuestion = questionInput.value;
+            
+            // Add sample responses
+            sampleResponses.forEach(response => {
+                responses.push(response);
+                updateWordFrequency(response.answers);
+            });
+            
+            // Update response count
+            responseCountEl.textContent = responses.length;
+        }
+
+        // Generate question and move to step 2
+        function generateQuestion() {
+            const question = questionInput.value.trim();
+            if (!question) {
+                alert('Please enter a question');
+                return;
+            }
+            
+            currentQuestion = question;
+            currentQuestionEl.textContent = question;
+            studentQuestionEl.textContent = question;
+            wordCloudQuestionEl.textContent = question;
+            
+            goToStep(2);
+        }
+
+        // Submit student answers
+        function submitAnswers() {
+            const answers = answerInputs.map(input => input.value.trim().toLowerCase())
+                                       .filter(answer => answer !== '');
+            
+            if (answers.length === 0) {
+                alert('Please enter at least one answer');
+                return;
+            }
+            
+            // Add response
+            responses.push({ answers });
+            updateWordFrequency(answers);
+            
+            // Update response count
+            responseCountEl.textContent = responses.length;
+            
+            // Show success message
+            submitSuccessEl.classList.remove('hidden');
+            submitSuccessEl.classList.add('animate-fade-in');
+            
+            // Clear input fields
+            answerInputs.forEach(input => input.value = '');
+            
+            // Hide success message after 3 seconds
+            setTimeout(() => {
+                submitSuccessEl.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Update word frequency count
+        function updateWordFrequency(words) {
+            words.forEach(word => {
+                if (word) {
+                    wordFrequency[word] = (wordFrequency[word] || 0) + 1;
+                }
+            });
+        }
+
+        // Generate word cloud
+        function generateWordCloud() {
+            // Convert word frequency object to array format for WordCloud2.js
+            const wordList = Object.entries(wordFrequency)
+                                   .map(([word, freq]) => [word, freq])
+                                   .sort((a, b) => b[1] - a[1]);
+            
+            if (wordList.length === 0) {
+                alert('No words to generate cloud');
+                return;
+            }
+            
+            // Hide placeholder, show canvas
+            wordcloudPlaceholder.classList.add('hidden');
+            wordcloudCanvas.classList.remove('hidden');
+            
+            // Configure and generate word cloud
+            WordCloud(wordcloudCanvas, {
+                list: wordList,
+                gridSize: 8,
+                weightFactor: (size) => Math.pow(size, 0.8) * 10,
+                fontFamily: 'Inter, sans-serif',
+                color: (word, weight) => {
+                    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f97316', '#8b5cf6', '#ec4899'];
+                    return colors[weight % colors.length];
+                },
+                rotateRatio: 0.5,
+                backgroundColor: '#ffffff',
+                shuffle: true,
+                shape: 'circle',
+                hover: (item, dimension, event) => {
+                    event.target.style.cursor = 'pointer';
+                }
+            });
+            
+            // Update word frequency table
+            updateWordFrequencyTable(wordList);
+        }
+
+        // Update word frequency table
+        function updateWordFrequencyTable(wordList) {
+            wordFrequencyTable.innerHTML = '';
+            
+            wordList.forEach(([word, freq]) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-4 py-3 text-sm text-gray-800">${word}</td>
+                    <td class="px-4 py-3 text-sm text-gray-800 text-right">${freq}</td>
+                `;
+                wordFrequencyTable.appendChild(row);
+            });
+        }
+
+        // Navigate between steps
+        function goToStep(step) {
+            // Update current step
+            currentStep = step;
+            
+            // Hide all step contents
+            stepContents.forEach(content => content.classList.add('hidden'));
+            
+            // Show selected step content
+            document.getElementById(`step-${step}`).classList.remove('hidden');
+            
+            // Update step indicators
+            stepItems.forEach((item, index) => {
+                const stepNum = index + 1;
+                const circle = item.querySelector('div');
+                
+                if (stepNum < step) {
+                    // Completed step
+                    circle.classList.remove('bg-gray-300', 'text-gray-600');
+                    circle.classList.add('bg-green-500', 'text-white');
+                    circle.innerHTML = '<i class="fa fa-check"></i>';
+                } else if (stepNum === step) {
+                    // Current step
+                    circle.classList.remove('bg-gray-300', 'text-gray-600', 'bg-green-500');
+                    circle.classList.add('bg-primary', 'text-white');
+                    circle.textContent = stepNum;
+                } else {
+                    // Future step
+                    circle.classList.remove('bg-primary', 'text-white', 'bg-green-500');
+                    circle.classList.add('bg-gray-300', 'text-gray-600');
+                    circle.textContent = stepNum;
+                }
+            });
+            
+            // If going to step 3, generate word cloud
+            if (step === 3) {
+                generateWordCloud();
+            }
+        }
+
+        // Reset application for new question
+        function resetApplication() {
+            // Clear question input
+            questionInput.value = '';
+            
+            // Reset global variables
+            currentQuestion = '';
+            responses = [];
+            wordFrequency = {};
+            
+            // Reset UI
+            currentQuestionEl.textContent = '';
+            studentQuestionEl.textContent = '';
+            wordCloudQuestionEl.textContent = '';
+            responseCountEl.textContent = '0';
+            wordFrequencyTable.innerHTML = '';
+            
+            // Show placeholder, hide canvas
+            wordcloudPlaceholder.classList.remove('hidden');
+            wordcloudCanvas.classList.add('hidden');
+            
+            // Go to step 1
+            goToStep(1);
+        }
+
+        // Initialize the application when DOM is loaded
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
